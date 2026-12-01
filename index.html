@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>우리반 도전! 골든벨 상식 퀴즈쇼</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QR Code 생성 라이브러리 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Confetti 축하 폭죽 효과 -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- Google Fonts: 가독성이 뛰어난 Jua & Noto Sans KR -->
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #f0f4f8;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    .font-title {
+      font-family: 'Jua', sans-serif;
+    }
+    /* 카훗 스타일 3D 입체 버튼 */
+    .btn-3d {
+      transition: all 0.1s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+    }
+    .btn-3d:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+    }
+    /* 애니메이션 효과 */
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    @keyframes pulse-fast {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .animate-urgent {
+      animation: pulse-fast 0.6s infinite;
+    }
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+  <!-- ==================== 상단 공통 헤더 ==================== -->
+  <header class="bg-indigo-600 text-white shadow-md px-4 py-3 flex justify-between items-center z-20">
+    <div class="flex items-center gap-2 cursor-pointer" onclick="confirmResetToHome()">
+      <span class="text-2xl sm:text-3xl">🏆</span>
+      <h1 class="font-title text-xl sm:text-2xl tracking-wide">우리반 상식 퀴즈쇼</h1>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-3">
+      <span id="header-room-badge" class="hidden bg-indigo-800 text-amber-300 font-bold px-3 py-1 rounded-full text-sm sm:text-base border border-indigo-400">
+        방 코드: <span id="header-room-code">----</span>
+      </span>
+      <button id="sound-toggle-btn" onclick="toggleSound()" class="bg-indigo-500 hover:bg-indigo-400 p-2 rounded-full transition" title="소리 켜기/끄기">
+        <span id="sound-icon" class="text-xl">🔊</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 커스텀 알림 모달 (alert 대체) ==================== -->
+  <div id="custom-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl text-center animate-pop">
+      <div id="modal-icon" class="text-5xl mb-3">💡</div>
+      <h3 id="modal-title" class="font-title text-2xl text-slate-800 mb-2">알림</h3>
+      <p id="modal-message" class="text-slate-600 text-lg mb-6 leading-relaxed">내용</p>
+      <div id="modal-buttons" class="flex gap-3 justify-center">
+        <button id="modal-confirm-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-2xl text-lg btn-3d w-full">
+          확인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 메인 컨텐츠 영역 ==================== -->
+  <main id="app-container" class="flex-1 flex flex-col max-w-6xl w-full mx-auto p-3 sm:p-6">
+
+    <!-- 1. 초기 역할 선택 화면 -->
+    <section id="view-landing" class="flex-1 flex flex-col items-center justify-center text-center py-6">
+      <div class="bg-white rounded-3xl shadow-xl p-6 sm:p-10 max-w-2xl w-full border-4 border-indigo-100">
+        <div class="text-6xl sm:text-7xl mb-4">🎯</div>
+        <h2 class="font-title text-3xl sm:text-5xl text-indigo-700 mb-3">도전! 우리반 상식 퀴즈쇼</h2>
+        <p class="text-slate-600 text-base sm:text-xl mb-8 font-medium">
+          선생님 화면(TV/컴퓨터)과 학생 스마트폰을 연결해<br class="hidden sm:inline" /> 함께 즐기는 실시간 퀴즈 게임입니다!
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+          <!-- 선생님 버튼 -->
+          <button onclick="startAsHost()" class="bg-indigo-600 hover:bg-indigo-700 text-white rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-3 btn-3d">
+            <span class="text-5xl">🖥️</span>
+            <span class="font-title text-2xl sm:text-3xl">선생님 화면</span>
+            <span class="text-indigo-200 text-sm sm:text-base">방 만들기 & 문제 출제</span>
+          </button>
+
+          <!-- 학생 버튼 -->
+          <button onclick="showStudentJoinView()" class="bg-emerald-500 hover:bg-emerald-600 text-white rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center gap-3 btn-3d">
+            <span class="text-5xl">📱</span>
+            <span class="font-title text-2xl sm:text-3xl">학생 화면</span>
+            <span class="text-emerald-100 text-sm sm:text-base">퀴즈 방 입장하기</span>
+          </button>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-slate-100 text-sm text-slate-500 flex flex-wrap justify-center gap-4">
+          <span>✅ 총 50문제 수록 (OX·맞춤법·연산·상식)</span>
+          <span>⏱️ 문제당 20초 제한</span>
+          <span>🏅 자동 순위 및 시상식</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 선생님 화면: 대기실 (QR코드 & 학생 명단) -->
+    <section id="view-host-lobby" class="hidden flex-1 flex flex-col gap-6">
+      <div class="bg-white rounded-3xl shadow-lg p-5 sm:p-8 border-2 border-indigo-100">
+        <div class="flex flex-col lg:flex-row items-center justify-between gap-6">
+          
+          <!-- 왼쪽: QR 코드 및 접속 안내 -->
+          <div class="flex flex-col sm:flex-row items-center gap-6 bg-indigo-50 p-5 rounded-3xl border-2 border-indigo-200 w-full lg:w-auto">
+            <div class="bg-white p-3 rounded-2xl shadow-md flex-shrink-0">
+              <div id="qrcode-container" class="w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center"></div>
+            </div>
+            <div class="text-center sm:text-left">
+              <span class="inline-block bg-indigo-600 text-white text-sm font-bold px-3 py-1 rounded-full mb-2">스마트폰 카메라로 스캔하세요!</span>
+              <h3 class="font-title text-2xl sm:text-3xl text-slate-800 mb-1">참여 방 코드</h3>
+              <div id="lobby-room-code" class="font-title text-5xl sm:text-6xl text-indigo-600 tracking-widest my-1">----</div>
+              <p class="text-xs sm:text-sm text-slate-500 break-all max-w-xs mt-2" id="lobby-join-url"></p>
+              <button onclick="copyJoinUrl()" class="mt-2 bg-white hover:bg-indigo-100 text-indigo-700 font-bold text-sm px-3 py-1.5 rounded-xl border border-indigo-300 shadow-sm transition">
+                📋 접속 링크 복사하기
+              </button>
+            </div>
+          </div>
+
+          <!-- 오른쪽: 게임 설정 및 시작 버튼 -->
+          <div class="flex flex-col justify-between gap-4 w-full lg:w-96 bg-amber-50 p-5 rounded-3xl border-2 border-amber-200">
+            <div>
+              <h4 class="font-title text-xl text-amber-800 mb-3 flex items-center gap-2">
+                <span>⚙️</span> 퀴즈 설정
+              </h4>
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-sm font-bold text-slate-700 mb-1">출제할 문제 수 선택</label>
+                  <select id="question-count-select" class="w-full bg-white border-2 border-amber-300 rounded-xl px-3 py-2.5 font-bold text-slate-800 text-base focus:outline-none focus:border-indigo-500">
+                    <option value="50" selected>전체 50문제 모두 풀기 (추천)</option>
+                    <option value="30">30문제만 풀기 (약 15분)</option>
+                    <option value="20">20문제만 풀기 (약 10분)</option>
+                    <option value="10">10문제 맛보기 (약 5분)</option>
+                    <option value="5">5문제 빠른 테스트</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm font-bold text-slate-700 mb-1">문제 순서</label>
+                  <select id="question-order-select" class="w-full bg-white border-2 border-amber-300 rounded-xl px-3 py-2.5 font-bold text-slate-800 text-base focus:outline-none focus:border-indigo-500">
+                    <option value="sequential" selected>1번부터 순서대로 (유형 혼합)</option>
+                    <option value="random">무작위로 섞어서 출제</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <button id="host-start-btn" onclick="hostStartGame()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-title text-2xl sm:text-3xl py-4 rounded-2xl btn-3d mt-2">
+              🚀 퀴즈 시작하기!
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 참여 학생 명단 -->
+      <div class="bg-white rounded-3xl shadow-lg p-5 sm:p-8 flex-1 border-2 border-slate-100">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-title text-2xl sm:text-3xl text-slate-800 flex items-center gap-2">
+            <span>🙋‍♂️</span> 입장한 학생들
+            <span id="lobby-player-count" class="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-xl">0명</span>
+          </h3>
+          <span class="text-sm text-slate-500">학생이 입장하면 자동으로 화면에 나타납니다</span>
+        </div>
+        
+        <div id="lobby-players-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4 min-h-[160px]">
+          <div id="empty-lobby-msg" class="col-span-full flex flex-col items-center justify-center text-slate-400 py-10">
+            <span class="text-4xl mb-2">📱</span>
+            <p class="text-lg font-bold">아직 입장한 학생이 없습니다.</p>
+            <p class="text-sm">학생들에게 위 QR코드를 스캔하도록 안내해주세요!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 선생님 화면: 퀴즈 진행 (문제 출제 & 정답 해설) -->
+    <section id="view-host-game" class="hidden flex-1 flex flex-col gap-4 sm:gap-6">
+      <!-- 상단 상태 바: 문제 번호, 타이머, 응답 현황 -->
+      <div class="bg-white rounded-3xl shadow-md p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 border-2 border-indigo-100">
+        <div class="flex items-center gap-3">
+          <span id="host-q-number" class="font-title text-2xl sm:text-3xl bg-indigo-600 text-white px-4 py-1.5 rounded-2xl">1 / 50</span>
+          <span id="host-q-type" class="bg-amber-100 text-amber-800 font-bold px-3 py-1.5 rounded-xl text-base sm:text-lg border border-amber-300">OX 퀴즈</span>
+        </div>
+
+        <!-- 20초 타이머 표시 -->
+        <div class="flex items-center gap-3 bg-slate-100 px-5 py-2 rounded-2xl border-2 border-slate-200">
+          <span class="text-2xl">⏱️</span>
+          <div class="text-center">
+            <span id="host-timer-text" class="font-title text-3xl sm:text-4xl text-rose-600">20</span>
+            <span class="text-sm font-bold text-slate-500">초</span>
+          </div>
+        </div>
+
+        <!-- 응답 인원 및 제어 버튼 -->
+        <div class="flex items-center gap-3">
+          <div class="bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl text-center">
+            <div class="text-xs font-bold text-emerald-700">응답 완료</div>
+            <div id="host-answer-count" class="font-title text-xl sm:text-2xl text-emerald-600">0 / 0명</div>
+          </div>
+          <button id="host-force-reveal-btn" onclick="hostRevealAnswer()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-3 rounded-2xl text-sm sm:text-base btn-3d">
+            ⏹️ 마감 및 정답보기
+          </button>
+          <button id="host-next-btn" onclick="hostNextQuestion()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white font-title text-xl sm:text-2xl px-6 py-3 rounded-2xl btn-3d">
+            다음 문제로 ➡️
+          </button>
+        </div>
+      </div>
+
+      <!-- 타이머 진행 막대 -->
+      <div class="w-full bg-slate-200 h-4 rounded-full overflow-hidden shadow-inner">
+        <div id="host-timer-bar" class="bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 h-full transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+      </div>
+
+      <!-- 문제 질문 카드 -->
+      <div class="bg-white rounded-3xl shadow-lg p-6 sm:p-10 text-center border-2 border-slate-100 flex-1 flex flex-col justify-center">
+        <h2 id="host-question-text" class="font-bold text-2xl sm:text-4xl lg:text-5xl text-slate-800 leading-snug break-keep">
+          문제가 여기에 표시됩니다.
+        </h2>
+
+        <!-- 정답 및 해설 박스 (20초 종료 후 표시) -->
+        <div id="host-explanation-box" class="hidden mt-6 sm:mt-8 bg-indigo-50 border-4 border-indigo-400 rounded-3xl p-5 sm:p-6 text-left animate-pop">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="bg-indigo-600 text-white font-title text-lg sm:text-xl px-3 py-1 rounded-xl">💡 정답 및 해설</span>
+            <span id="host-correct-answer-badge" class="font-title text-xl sm:text-2xl text-indigo-700"></span>
+          </div>
+          <p id="host-explanation-text" class="text-lg sm:text-2xl text-slate-700 font-bold leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- 보기 버튼 영역 (선생님 화면용 큰 카드) -->
+      <div id="host-options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+        <!-- JS로 동적 생성 -->
+      </div>
+    </section>
+
+    <!-- 4. 선생님 화면: 최종 시상식 및 전체 순위 -->
+    <section id="view-host-podium" class="hidden flex-1 flex flex-col gap-6">
+      <div class="bg-gradient-to-b from-indigo-700 to-purple-800 text-white rounded-3xl shadow-2xl p-6 sm:p-10 text-center">
+        <div class="text-5xl sm:text-6xl mb-2">🎉🏆🎉</div>
+        <h2 class="font-title text-3xl sm:text-5xl text-amber-300 mb-2">퀴즈쇼 최종 결과 발표!</h2>
+        <p class="text-indigo-200 text-lg mb-8">모두 끝까지 최선을 다해 풀어주어서 정말 멋져요!</p>
+
+        <!-- 1, 2, 3등 시상대 -->
+        <div id="podium-top3" class="flex items-end justify-center gap-3 sm:gap-6 max-w-2xl mx-auto h-64 sm:h-72 pt-8">
+          <!-- 2등 -->
+          <div id="podium-2" class="flex-1 flex flex-col items-center hidden">
+            <div class="text-3xl sm:text-4xl mb-1" id="p2-avatar">🥈</div>
+            <div class="font-title text-lg sm:text-2xl truncate max-w-[110px] sm:max-w-[150px]" id="p2-name">-</div>
+            <div class="text-sm sm:text-base text-amber-200 font-bold mb-2" id="p2-score">0문제</div>
+            <div class="w-full bg-slate-300 text-slate-800 font-title text-2xl sm:text-3xl rounded-t-2xl h-28 sm:h-36 flex items-center justify-center shadow-lg border-t-4 border-white">
+              2등
+            </div>
+          </div>
+          <!-- 1등 -->
+          <div id="podium-1" class="flex-1 flex flex-col items-center hidden">
+            <div class="text-4xl sm:text-5xl mb-1 animate-bounce" id="p1-avatar">👑</div>
+            <div class="font-title text-xl sm:text-3xl text-amber-300 truncate max-w-[120px] sm:max-w-[170px]" id="p1-name">-</div>
+            <div class="text-base sm:text-lg text-white font-bold mb-2" id="p1-score">0문제</div>
+            <div class="w-full bg-amber-400 text-amber-950 font-title text-3xl sm:text-4xl rounded-t-2xl h-40 sm:h-48 flex items-center justify-center shadow-xl border-t-4 border-yellow-200">
+              1등
+            </div>
+          </div>
+          <!-- 3등 -->
+          <div id="podium-3" class="flex-1 flex flex-col items-center hidden">
+            <div class="text-3xl sm:text-4xl mb-1" id="p3-avatar">🥉</div>
+            <div class="font-title text-lg sm:text-2xl truncate max-w-[110px] sm:max-w-[150px]" id="p3-name">-</div>
+            <div class="text-sm sm:text-base text-amber-200 font-bold mb-2" id="p3-score">0문제</div>
+            <div class="w-full bg-amber-700 text-amber-100 font-title text-2xl sm:text-3xl rounded-t-2xl h-20 sm:h-28 flex items-center justify-center shadow-lg border-t-4 border-amber-500">
+              3등
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 전체 학생 순위 리스트 -->
+      <div class="bg-white rounded-3xl shadow-lg p-6 sm:p-8 border-2 border-slate-100">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="font-title text-2xl sm:text-3xl text-slate-800">📋 전체 참여 학생 성적표</h3>
+          <button onclick="confirmResetToHome()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-2xl btn-3d">
+            🔄 새 게임 만들기
+          </button>
+        </div>
+        <div id="full-leaderboard-list" class="space-y-3">
+          <!-- JS로 동적 생성 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 학생 화면: 방 입장 (방 코드 & 이름 입력) -->
+    <section id="view-student-join" class="hidden flex-1 flex flex-col items-center justify-center py-4">
+      <div class="bg-white rounded-3xl shadow-xl p-6 sm:p-8 max-w-md w-full border-4 border-emerald-100 text-center">
+        <div class="text-5xl mb-3">🙋‍♀️</div>
+        <h2 class="font-title text-3xl text-emerald-700 mb-2">퀴즈쇼 입장하기</h2>
+        <p class="text-slate-500 mb-6 font-medium">방 코드와 내 이름을 적어주세요!</p>
+
+        <div class="space-y-4 text-left">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1 text-lg">1. 방 코드 (4자리 숫자)</label>
+            <input type="text" id="student-room-input" maxlength="6" placeholder="예: 1234" inputmode="numeric"
+              class="w-full text-center font-title text-3xl tracking-widest bg-slate-100 border-2 border-slate-300 rounded-2xl py-3 focus:outline-none focus:border-emerald-500 uppercase" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1 text-lg">2. 내 이름 (별명)</label>
+            <input type="text" id="student-name-input" maxlength="10" placeholder="이름을 입력하세요"
+              class="w-full text-center font-bold text-2xl bg-slate-100 border-2 border-slate-300 rounded-2xl py-3 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block font-bold text-slate-700 mb-1 text-lg">3. 내 캐릭터 고르기</label>
+            <div id="avatar-selector" class="grid grid-cols-5 gap-2 bg-slate-50 p-2 rounded-2xl border border-slate-200">
+              <!-- JS로 이모지 버튼 생성 -->
+            </div>
+          </div>
+
+          <button onclick="studentJoinRoom()" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-title text-2xl py-4 rounded-2xl btn-3d mt-4">
+            입장하기! 🚀
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 학생 화면: 대기실 & 게임 플레이 리모컨 -->
+    <section id="view-student-play" class="hidden flex-1 flex flex-col justify-between gap-4">
+      <!-- 상단 내 정보 바 -->
+      <div class="bg-white rounded-2xl shadow p-3 sm:p-4 flex justify-between items-center border border-slate-200">
+        <div class="flex items-center gap-2">
+          <span id="student-my-avatar" class="text-2xl sm:text-3xl">🐶</span>
+          <span id="student-my-name" class="font-title text-xl sm:text-2xl text-slate-800">학생</span>
+        </div>
+        <div class="bg-indigo-100 text-indigo-800 font-bold px-3 py-1 rounded-xl text-base sm:text-lg">
+          맞힌 문제: <span id="student-my-score" class="font-title text-xl text-indigo-600">0</span>개
+        </div>
+      </div>
+
+      <!-- 상태별 중앙 화면 컨테이너 -->
+      <div id="student-stage-container" class="flex-1 flex flex-col justify-center">
+        
+        <!-- 상태 A: 게임 시작 대기 중 -->
+        <div id="student-state-waiting" class="bg-white rounded-3xl shadow-lg p-8 text-center border-2 border-indigo-100">
+          <div class="text-6xl mb-4 animate-bounce">⏳</div>
+          <h3 class="font-title text-3xl text-indigo-700 mb-2">입장 완료!</h3>
+          <p class="text-slate-600 text-lg font-bold mb-4">선생님 화면에 내 이름이 떴는지 확인해보세요.</p>
+          <div class="inline-block bg-amber-100 text-amber-800 font-bold px-4 py-2 rounded-full text-sm">
+            선생님이 퀴즈를 시작할 때까지 잠시만 기다려주세요!
+          </div>
+        </div>
+
+        <!-- 상태 B: 문제 풀이 중 (20초 타이머 & 선택 버튼) -->
+        <div id="student-state-answering" class="hidden flex-1 flex flex-col gap-3">
+          <div class="bg-white rounded-2xl shadow p-4 flex justify-between items-center">
+            <span id="student-q-num" class="font-title text-xl text-indigo-600">1번 문제</span>
+            <div class="flex items-center gap-2">
+              <span class="text-xl">⏱️</span>
+              <span id="student-timer-text" class="font-title text-3xl text-rose-600">20</span>
+              <span class="font-bold text-slate-500">초</span>
+            </div>
+          </div>
+
+          <!-- 문제 텍스트 (학생 폰에서도 읽을 수 있게 작게 표시) -->
+          <div class="bg-white rounded-2xl shadow p-4 text-center">
+            <p id="student-question-preview" class="font-bold text-lg sm:text-xl text-slate-800 break-keep"></p>
+          </div>
+
+          <!-- 선택 버튼 그리드 -->
+          <div id="student-options-grid" class="flex-1 grid gap-3 min-h-[260px]">
+            <!-- JS로 OX 또는 4~5지선다 큰 버튼 생성 -->
+          </div>
+        </div>
+
+        <!-- 상태 C: 선택 완료 후 결과 대기 -->
+        <div id="student-state-submitted" class="hidden bg-white rounded-3xl shadow-lg p-8 text-center border-4 border-indigo-200 animate-pop">
+          <div class="text-6xl mb-4">📨</div>
+          <h3 class="font-title text-3xl text-indigo-700 mb-2">정답 제출 완료!</h3>
+          <p class="text-slate-600 text-lg font-bold mb-4">
+            내가 고른 답: <span id="student-chosen-label" class="text-indigo-600 underline"></span>
+          </p>
+          <p class="text-slate-500">20초가 끝나면 정답이 공개됩니다. 두근두근!</p>
+        </div>
+
+        <!-- 상태 D: 20초 종료 후 정답/오답 결과 & 해설 -->
+        <div id="student-state-result" class="hidden bg-white rounded-3xl shadow-xl p-6 sm:p-8 text-center border-4 animate-pop">
+          <div id="student-result-icon" class="text-6xl sm:text-7xl mb-3">🎉</div>
+          <h3 id="student-result-title" class="font-title text-3xl sm:text-4xl mb-2">정답입니다!</h3>
+          <p id="student-result-subtitle" class="text-lg font-bold text-slate-600 mb-4"></p>
+          
+          <div class="bg-slate-100 rounded-2xl p-4 text-left border border-slate-200">
+            <div class="text-sm font-bold text-indigo-600 mb-1">💡 정답 및 설명</div>
+            <div id="student-result-answer" class="font-title text-xl text-slate-800 mb-1"></div>
+            <p id="student-result-explanation" class="text-base text-slate-700 leading-relaxed"></p>
+          </div>
+          <p class="text-sm text-slate-400 mt-4">선생님이 다음 문제로 넘길 때까지 기다려주세요.</p>
+        </div>
+
+        <!-- 상태 E: 최종 게임 종료 (내 순위) -->
+        <div id="student-state-finished" class="hidden bg-gradient-to-b from-indigo-600 to-purple-700 text-white rounded-3xl shadow-xl p-8 text-center animate-pop">
+          <div class="text-6xl mb-3">🏅</div>
+          <h3 class="font-title text-3xl text-amber-300 mb-2">퀴즈쇼 끝! 수고했어요!</h3>
+          <div class="bg-white/15 backdrop-blur rounded-2xl p-6 my-6">
+            <div class="text-lg text-indigo-100 mb-1">나의 최종 순위</div>
+            <div id="student-final-rank" class="font-title text-5xl sm:text-6xl text-amber-300 mb-3">1등</div>
+            <div id="student-final-score" class="text-xl font-bold">총 0문제 정답!</div>
+          </div>
+          <p class="text-indigo-200 text-sm">앞쪽 큰 화면에서 시상식을 함께 확인해요! 👏</p>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== Firebase & 퀴즈쇼 전체 로직 ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =========================================================================
+       [1] 50문제 맞춤형 상식 퀴즈 데이터베이스 (특수 고등학생 눈높이 맞춤)
+       - 선생님께서 언제든 아래 문제 텍스트, 보기, 정답(0부터 시작), 해설을 수정하실 수 있습니다.
+       - type: 'OX' | '맞춤법' | '기초연산' | '생활상식' | '안전·예절'
+       ========================================================================= */
+    const QUIZ_BANK = [
+      // --- 1 ~ 10: OX 퀴즈 ---
+      { id: 1, type: "OX 퀴즈", question: "횡단보도를 건널 때는 초록불이 켜져도 차가 멈췄는지 좌우를 살피고 건너야 한다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 0, explanation: "초록불이라도 신호를 지키지 않는 차가 있을 수 있으므로 항상 좌우를 확인하고 건너야 안전합니다." },
+      { id: 2, type: "OX 퀴즈", question: "지하철이나 버스 안에서는 스피커로 크게 동영상을 보아도 괜찮다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 1, explanation: "대중교통에서는 다른 사람에게 방해가 되지 않도록 반드시 이어폰을 사용해야 합니다." },
+      { id: 3, type: "OX 퀴즈", question: "대한민국의 수도는 '서울'이다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 0, explanation: "우리나라 대한민국의 수도는 서울특별시입니다." },
+      { id: 4, type: "OX 퀴즈", question: "감기에 걸렸을 때는 손을 자주 씻고 마스크를 쓰는 것이 다른 사람을 배려하는 행동이다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 0, explanation: "손 씻기와 마스크 착용은 나와 친구들의 건강을 지키는 가장 좋은 습관입니다." },
+      { id: 5, type: "OX 퀴즈", question: "전자레인지에 알루미늄 호일(은박지)이나 쇠숟가락을 넣고 돌려도 안전하다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 1, explanation: "금속이나 은박지를 전자레인지에 넣으면 불꽃이 튀어 화재가 날 수 있어 매우 위험합니다!" },
+      { id: 6, type: "OX 퀴즈", question: "1년은 모두 12달(1월~12월)로 이루어져 있다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 0, explanation: "1년은 1월부터 12월까지 총 12개월입니다." },
+      { id: 7, type: "OX 퀴즈", question: "모르는 사람이 전화로 '돈을 보내달라'거나 '비밀번호를 알려달라'고 하면 바로 알려주어야 한다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 1, explanation: "보이스피싱 사기일 가능성이 높습니다! 절대 알려주지 말고 부모님이나 선생님께 먼저 말씀드리세요." },
+      { id: 8, type: "OX 퀴즈", question: "물고기는 아가미로 숨을 쉬고, 사람은 폐(허파)로 숨을 쉰다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 0, explanation: "물고기는 물속에서 아가미로 숨을 쉬고, 사람은 코와 입을 통해 폐로 숨을 쉽니다." },
+      { id: 9, type: "OX 퀴즈", question: "식사하기 전이나 화장실에 다녀온 후에는 비누로 30초 이상 손을 씻는 것이 좋다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 0, explanation: "비누로 꼼꼼히 손을 씻으면 세균과 바이러스를 깨끗이 없앨 수 있습니다." },
+      { id: 10, type: "OX 퀴즈", question: "에스컬레이터를 탈 때는 손잡이(핸드레일)를 잡지 않고 뛰어 올라가야 한다.", options: ["O (그렇다)", "X (아니다)"], answerIndex: 1, explanation: "에스컬레이터에서는 걷거나 뛰지 말고, 반드시 손잡이를 잡고 한 줄로 안전하게 서서 이동해야 합니다." },
+
+      // --- 11 ~ 20: 생활 맞춤법 퀴즈 ---
+      { id: 11, type: "맞춤법 퀴즈", question: "아픈 친구에게 건네는 올바른 인사말은 무엇일까요?", options: ["감기 빨리 낳으세요!", "감기 빨리 나으세요!"], answerIndex: 1, explanation: "병이 회복된다는 뜻은 '낫다 -> 나으세요'가 맞습니다. '낳다'는 아기나 알을 낳을 때 씁니다." },
+      { id: 12, type: "맞춤법 퀴즈", question: "다음 중 맞춤법이 올바른 문장은 무엇일까요?", options: ["오늘 날씨 정말 어떡해?", "오늘 날씨 정말 어떻해?", "오늘 날씨 정말 어떡게?", "오늘 날씨 정말 어떻게 해?"], answerIndex: 3, explanation: "'어떡해'는 '어떻게 해'의 줄임말입니다. 문장 끝에서는 '어떡해' 또는 '어떻게 해?'로 씁니다." },
+      { id: 13, type: "맞춤법 퀴즈", question: "빈칸에 들어갈 알맞은 말은? [ 내일 학교에 (   ) 가자! ]", options: ["가치", "같이", "갓이", "가티"], answerIndex: 1, explanation: "'함께'라는 뜻은 소리 나는 대로가 아니라 '같이'라고 적습니다." },
+      { id: 14, type: "맞춤법 퀴즈", question: "선생님께 인사할 때 올바른 표기는 무엇일까요?", options: ["선생님, 안녕하세요?", "선생님, 안녕하세오?", "선생님, 안영하세요?", "선생님, 안녕하새요?"], answerIndex: 0, explanation: "'안녕하세요?'가 올바른 표준어 표기입니다." },
+      { id: 15, type: "맞춤법 퀴즈", question: "다음 중 올바르게 쓴 낱말은 무엇일까요?", options: ["금새 외웠다", "금세 외웠다", "금쎄 외웠다", "금쇄 외웠다"], answerIndex: 1, explanation: "'지금 바로'라는 뜻의 '금시에'가 줄어든 말은 '금세'입니다." },
+      { id: 16, type: "맞춤법 퀴즈", question: "빈칸에 알맞은 말은? [ 숙제를 다 해서 기분이 (   ) 좋아. ]", options: ["엄청", "엄총", "엄첨", "엄청이"], answerIndex: 0, explanation: "'매우, 대단히'라는 뜻의 올바른 말은 '엄청'입니다." },
+      { id: 17, type: "맞춤법 퀴즈", question: "다음 중 맞춤법이 맞는 표현은 무엇일까요?", options: ["내일 봬요!", "내일 뵈요!", "내일 붸요!", "내일 배요!"], answerIndex: 0, explanation: "'뵈어요'가 줄어든 말은 '봬요'가 올바릅니다." },
+      { id: 18, type: "맞춤법 퀴즈", question: "식당에서 음식을 다 먹었을 때 하는 인사로 맞는 것은?", options: ["잘 먹었읍니다!", "잘 먹었습니다!", "잘 먹었슴니다!", "잘 먹엇습니다!"], answerIndex: 1, explanation: "받침이 있는 말 뒤에는 '-습니다'를 붙여 '잘 먹었습니다!'라고 씁니다." },
+      { id: 19, type: "맞춤법 퀴즈", question: "다음 중 '며칠'을 올바르게 쓴 문장은?", options: ["오늘이 몇일이지?", "오늘이 며칠이지?", "오늘이 며칟이지?", "오늘이 몇일이야?"], answerIndex: 1, explanation: "날짜를 물어볼 때는 언제나 '며칠'로만 적습니다." },
+      { id: 20, type: "맞춤법 퀴즈", question: "빈칸에 알맞은 말은? [ 문이 활짝 (   ) 있어요. ]", options: ["닫혀", "다쳐", "닫쳐", "다혀"], answerIndex: 0, explanation: "문이 닫힌 상태는 '닫혀', 몸에 상처가 난 것은 '다쳐'라고 씁니다." },
+
+      // --- 21 ~ 30: 기초 연산 및 생활 수리 ---
+      { id: 21, type: "기초 연산", question: "편의점에서 1,000원짜리 과자 1개와 500원짜리 사탕 1개를 샀습니다. 모두 얼마일까요?", options: ["1,000원", "1,500원", "2,000원", "2,500원"], answerIndex: 1, explanation: "1,000원 + 500원 = 1,500원입니다." },
+      { id: 22, type: "기초 연산", question: "5,000원을 내고 3,000원짜리 김밥을 샀습니다. 거스름돈은 얼마를 받아야 할까요?", options: ["1,000원", "2,000원", "3,000원", "4,000원"], answerIndex: 1, explanation: "5,000원 - 3,000원 = 2,000원입니다." },
+      { id: 23, type: "기초 연산", question: "사과가 한 바구니에 4개씩 들어있습니다. 3바구니에는 사과가 모두 몇 개 있을까요?", options: ["7개", "10개", "12개", "16개"], answerIndex: 2, explanation: "4개 × 3바구니 = 12개입니다. (4 + 4 + 4 = 12)" },
+      { id: 24, type: "기초 연산", question: "지금 시각이 오후 2시입니다. 2시간 뒤에는 몇 시가 될까요?", options: ["오후 3시", "오후 4시", "오후 5시", "오후 6시"], answerIndex: 1, explanation: "2시에서 2시간이 지나면 오후 4시가 됩니다." },
+      { id: 25, type: "기초 연산", question: "100원짜리 동전이 10개 모이면 모두 얼마가 될까요?", options: ["500원", "1,000원", "5,000원", "10,000원"], answerIndex: 1, explanation: "100원이 10개 모이면 1,000원입니다." },
+      { id: 26, type: "기초 연산", question: "피자 8조각을 친구 4명이 똑같이 나누어 먹으려고 합니다. 한 명당 몇 조각씩 먹을 수 있을까요?", options: ["1조각", "2조각", "3조각", "4조각"], answerIndex: 1, explanation: "8조각 ÷ 4명 = 2조각씩 먹을 수 있습니다." },
+      { id: 27, type: "기초 연산", question: "1시간은 모두 몇 분일까요?", options: ["30분", "50분", "60분", "100분"], answerIndex: 2, explanation: "시계의 긴바늘이 한 바퀴 도는 1시간은 60분입니다." },
+      { id: 28, type: "기초 연산", question: "버스에 10명이 타고 있었습니다. 정류장에서 3명이 내리고 5명이 새로 탔다면 지금 버스에 몇 명이 있을까요?", options: ["8명", "10명", "12명", "15명"], answerIndex: 2, explanation: "10명 - 3명 = 7명이고, 여기에 5명이 더 타서 7 + 5 = 12명입니다." },
+      { id: 29, type: "기초 연산", question: "10,000원 지폐 1장은 1,000원 지폐 몇 장과 같을까요?", options: ["5장", "10장", "20장", "100장"], answerIndex: 1, explanation: "1,000원짜리 10장이 모이면 10,000원이 됩니다." },
+      { id: 30, type: "기초 연산", question: "다음 숫자 규칙에서 빈칸에 들어갈 숫자는? [ 2 - 4 - 6 - ( ? ) - 10 ]", options: ["7", "8", "9", "11"], answerIndex: 1, explanation: "2씩 커지는 짝수 규칙이므로 6 다음은 8입니다." },
+
+      // --- 31 ~ 40: 생활 상식 & 자연·문화 ---
+      { id: 31, type: "생활 상식", question: "우리나라의 고유 명절로, 보름달을 보며 송편을 빚어 먹는 날은 언제일까요?", options: ["설날", "추석", "어린이날", "식목일"], answerIndex: 1, explanation: "음력 8월 15일 추석에는 햇곡식으로 송편을 빚어 먹고 보름달에 소원을 빕니다." },
+      { id: 32, type: "생활 상식", question: "우리나라의 국기인 '태극기'의 바탕색은 무슨 색일까요?", options: ["파란색", "노란색", "흰색", "초록색"], answerIndex: 2, explanation: "태극기의 바탕은 밝고 순수함을 뜻하는 흰색입니다." },
+      { id: 33, type: "생활 상식", question: "세종대왕님이 백성을 사랑하는 마음으로 만드신 우리나라 글자의 이름은 무엇일까요?", options: ["한자", "한글", "영어", "로마자"], answerIndex: 1, explanation: "세종대왕님께서 만드신 우리 글자는 '한글'(훈민정음)입니다." },
+      { id: 34, type: "생활 상식", question: "다 쓴 플라스틱 생수병을 분리배출할 때 가장 올바른 방법은 무엇일까요?", options: ["물을 채워서 버린다", "비닐 라벨을 떼고 찌그러뜨려 버린다", "일반 쓰레기봉투에 넣는다", "음식물 쓰레기통에 넣는다"], answerIndex: 1, explanation: "내용물을 비우고 라벨을 떼어낸 뒤 찌그러뜨려 플라스틱 수거함에 넣어야 재활용이 잘 됩니다." },
+      { id: 35, type: "생활 상식", question: "다음 중 겨울잠을 자는 동물이 아닌 것은 무엇일까요?", options: ["곰", "개구리", "다람쥐", "강아지"], answerIndex: 3, explanation: "곰, 개구리, 다람쥐는 겨울잠을 자지만, 강아지는 사람과 함께 사계절 내내 활동합니다." },
+      { id: 36, type: "생활 상식", question: "우리나라의 꽃(국화)으로, '영원히 피고 또 피어서 지지 않는 꽃'이라는 뜻을 가진 꽃은?", options: ["장미", "해바라기", "무궁화", "진달래"], answerIndex: 2, explanation: "대한민국을 상징하는 꽃은 '무궁화'입니다." },
+      { id: 37, type: "생활 상식", question: "봄이 오면 가장 먼저 노란 꽃을 피우며 봄소식을 알려주는 꽃은 무엇일까요?", options: ["개나리", "코스모스", "국화", "동백꽃"], answerIndex: 0, explanation: "노란 개나리와 분홍 진달래는 따뜻한 봄을 대표하는 꽃입니다." },
+      { id: 38, type: "생활 상식", question: "축구 경기에서 한 팀당 경기장에 들어가는 선수는 골키퍼를 포함해 모두 몇 명일까요?", options: ["5명", "9명", "11명", "15명"], answerIndex: 2, explanation: "축구는 한 팀에 11명씩 총 22명이 경기를 펼칩니다." },
+      { id: 39, type: "생활 상식", question: "달력에서 빨간색으로 표시된 '법정 공휴일'이 아닌 날은 언제일까요?", options: ["삼일절 (3월 1일)", "어린이날 (5월 5일)", "광복절 (8월 15일)", "만우절 (4월 1일)"], answerIndex: 3, explanation: "만우절(4월 1일)은 가벼운 장난을 치는 날일 뿐, 쉬는 날(공휴일)이 아닙니다." },
+      { id: 40, type: "생활 상식", question: "음식을 씹고 소화가 잘 되도록 도와주는 우리 몸의 기관은 어디일까요?", options: ["치아(이)와 위", "귀와 코", "눈썹과 손톱", "팔꿈치와 무릎"], answerIndex: 0, explanation: "치아로 음식을 잘게 부수고, 위에서 소화액을 내보내 음식을 소화시킵니다." },
+
+      // --- 41 ~ 50: 안전·예절·디지털 5지선다 ---
+      { id: 41, type: "안전·예절", question: "집이나 학교에 불이 났을 때 가장 먼저 해야 할 행동으로 알맞은 것은?", options: ["장난감을 챙긴다", "침대 밑에 숨는다", "'불이야!' 크게 외치고 119에 신고하며 대피한다", "엘리베이터를 타고 내려간다", "창문을 모두 닫고 기다린다"], answerIndex: 2, explanation: "불이 나면 큰 소리로 주변에 알리고, 엘리베이터 대신 계단을 이용해 밖으로 대피한 뒤 119에 신고합니다." },
+      { id: 42, type: "안전·예절", question: "다음 중 스마트폰과 인터넷을 사용할 때 지켜야 할 올바른 예절(네티켓)은?", options: ["친구 사진을 허락 없이 올린다", "댓글에 욕설이나 나쁜 말을 쓴다", "상대방을 배려하며 고운 말을 사용한다", "밤새도록 게임만 한다", "내 비밀번호를 친구에게 알려준다"], answerIndex: 2, explanation: "온라인에서도 얼굴을 보고 대화할 때처럼 서로 존중하고 고운 말을 써야 합니다." },
+      { id: 43, type: "안전·예절", question: "비가 오거나 눈이 오는 날 걸어갈 때 안전을 위해 지켜야 할 행동은?", options: ["우산을 숙여서 앞이 안 보이게 쓴다", "주머니에 손을 넣고 뛴다", "밝은 색 옷을 입고 앞을 잘 보며 천천히 걷는다", "이어폰을 크게 틀고 걷는다", "차도 가까이에서 걷는다"], answerIndex: 2, explanation: "비 오는 날에는 운전자가 보행자를 보기 어려우므로 밝은 옷을 입고 앞을 잘 살피며 걸어야 합니다." },
+      { id: 44, type: "안전·예절", question: "길을 잃었거나 위험한 상황에 처했을 때 도움을 요청할 수 있는 경찰서 전화번호는?", options: ["112", "114", "119", "131", "1588"], answerIndex: 0, explanation: "범죄 신고나 길을 잃어 경찰의 도움이 필요할 때는 '112', 불이 나거나 아플 때는 '119'입니다." },
+      { id: 45, type: "안전·예절", question: "버스나 지하철에 있는 '노약자석(교통약자석)'에 앉아야 하는 분이 아닌 사람은?", options: ["할아버지, 할머니", "몸이 불편한 장애인", "아기를 안은 엄마", "건강하고 튼튼한 학생", "다리에 깁스를 한 사람"], answerIndex: 3, explanation: "노약자석은 어르신, 장애인, 임산부, 다친 사람 등 몸이 불편한 분들을 위해 비워두는 배려석입니다." },
+      { id: 46, type: "안전·예절", question: "여름철 물놀이를 하기 전에 반드시 해야 할 가장 중요한 일은 무엇일까요?", options: ["밥을 배부르게 먹고 바로 들어간다", "준비운동을 하고 구명조끼를 입는다", "깊은 물에 먼저 뛰어든다", "친구에게 물을 세게 뿌린다", "수영모를 벗어 던진다"], answerIndex: 1, explanation: "물놀이 전에는 심장에서 먼 곳부터 물을 적시고 준비운동을 한 뒤, 구명조끼를 꼭 착용해야 합니다." },
+      { id: 47, type: "안전·예절", question: "친구와 다투거나 속상한 일이 생겼을 때 가장 좋은 해결 방법은 무엇일까요?", options: ["소리를 지르며 때린다", "친구의 물건을 숨긴다", "차분하게 내 마음을 말로 표현하고 대화한다", "다른 친구들에게 험담을 한다", "무조건 울면서 도망간다"], answerIndex: 2, explanation: "화가 나더라도 폭력을 쓰지 않고, 내가 왜 속상한지 말로 차분히 이야기하는 것이 가장 멋집니다." },
+      { id: 48, type: "안전·예절", question: "콘센트에 꽂힌 전기 플러그를 뽑을 때 올바른 방법은 무엇일까요?", options: ["전선 줄을 세게 잡아당긴다", "젖은 손으로 만진다", "플러그 머리 부분을 꼭 잡고 똑바로 뽑는다", "젓가락으로 찔러본다", "발로 차서 뽑는다"], answerIndex: 2, explanation: "전선 줄을 당기면 선이 끊어져 감전이나 화재가 날 수 있으므로 반드시 플러그 몸통을 잡고 뽑아야 합니다." },
+      { id: 49, type: "안전·예절", question: "영화관이나 도서관처럼 조용히 해야 하는 공공장소에서 지켜야 할 예절은?", options: ["스마트폰을 진동이나 무음으로 바꾼다", "큰 소리로 전화 통화를 한다", "앞자리 의자를 발로 찬다", "뛰어다니며 술래잡기를 한다", "과자 봉지를 크게 부스럭거린다"], answerIndex: 0, explanation: "공공장소에서는 다른 사람에게 방해되지 않도록 스마트폰을 무음/진동으로 설정하고 조용히 합니다." },
+      { id: 50, type: "안전·예절", question: "오늘 동아리 퀴즈쇼를 함께 즐긴 우리 반 친구들과 선생님께 해주고 싶은 최고의 말은?", options: ["나만 잘했어!", "재미없었어", "함께해서 정말 즐거웠어, 최고야!", "빨리 집에 갈래", "몰라몰라"], answerIndex: 2, explanation: "함께 웃고 응원하며 끝까지 참여한 우리 모두가 오늘 퀴즈쇼의 진정한 챔피언입니다! 🎉" }
+    ];
+
+    /* =========================================================================
+       [2] 전역 상태 및 Firebase 초기화
+       ========================================================================= */
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'special-club-quiz-v1';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+    let app = null;
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+
+    // 역할 및 방 상태
+    let role = null; // 'host' | 'student'
+    let roomCode = null;
+    let unsubscribeRoom = null;
+    let unsubscribePlayers = null;
+
+    // 호스트 전용 상태
+    let hostQuestions = [];
+    let hostTimerInterval = null;
+    let currentRoomData = null;
+    let playersMap = {}; // { playerId: { name, avatar, score, answers: { qIndex: { choice, isCorrect } } } }
+
+    // 학생 전용 상태
+    let studentId = null;
+    let studentName = '';
+    let studentAvatar = '🐶';
+    let studentTimerInterval = null;
+    let lastRenderedQIndex = -1;
+    let lastRenderedPhase = '';
+
+    // 사운드 설정 (Web Audio API)
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    const AVATARS = ['🐶', '🐱', '🐰', '🐻', '🐼', '🐨', '🐯', '🦁', '🐸', '🐧'];
+    const OPTION_STYLES = [
+      { bg: 'bg-rose-500 hover:bg-rose-600', icon: '▲', label: '1번' },
+      { bg: 'bg-sky-500 hover:bg-sky-600', icon: '◆', label: '2번' },
+      { bg: 'bg-amber-500 hover:bg-amber-600', icon: '●', label: '3번' },
+      { bg: 'bg-emerald-500 hover:bg-emerald-600', icon: '■', label: '4번' },
+      { bg: 'bg-purple-500 hover:bg-purple-600', icon: '★', label: '5번' }
+    ];
+
+    /* =========================================================================
+       [3] 사운드 효과 (Web Audio API - 외부 파일 불필요)
+       ========================================================================= */
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.15, delay = 0) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) { /* 오디오 차단 무시 */ }
+    }
+
+    function playSoundEffect(name) {
+      if (!soundEnabled) return;
+      if (name === 'join') {
+        playTone(523.25, 'sine', 0.12, 0);
+        playTone(659.25, 'sine', 0.18, 0.1);
+      } else if (name === 'tick') {
+        playTone(880, 'triangle', 0.08, 0);
+      } else if (name === 'correct') {
+        playTone(523.25, 'triangle', 0.15, 0);
+        playTone(659.25, 'triangle', 0.15, 0.12);
+        playTone(783.99, 'triangle', 0.3, 0.24);
+      } else if (name === 'wrong') {
+        playTone(300, 'sawtooth', 0.2, 0);
+        playTone(220, 'sawtooth', 0.35, 0.18);
+      } else if (name === 'fanfare') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          playTone(f, 'triangle', 0.25, i * 0.12);
+        });
+      }
+    }
+
+    window.toggleSound = function () {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSoundEffect('join');
+    };
+
+    /* =========================================================================
+       [4] 커스텀 모달 & 유틸리티
+       ========================================================================= */
+    function showModal({ icon = '💡', title = '알림', message = '', showCancel = false, onConfirm = null }) {
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-icon').textContent = icon;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-message').textContent = message;
+
+      const btnContainer = document.getElementById('modal-buttons');
+      btnContainer.innerHTML = '';
+
+      if (showCancel) {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold py-3 px-6 rounded-2xl text-lg btn-3d flex-1';
+        cancelBtn.textContent = '취소';
+        cancelBtn.onclick = () => modal.classList.add('hidden');
+        btnContainer.appendChild(cancelBtn);
+      }
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-2xl text-lg btn-3d flex-1';
+      confirmBtn.textContent = '확인';
+      confirmBtn.onclick = () => {
+        modal.classList.add('hidden');
+        if (onConfirm) onConfirm();
+      };
+      btnContainer.appendChild(confirmBtn);
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function switchView(viewId) {
+      const views = [
+        'view-landing',
+        'view-host-lobby',
+        'view-host-game',
+        'view-host-podium',
+        'view-student-join',
+        'view-student-play'
+      ];
+      views.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      const target = document.getElementById(viewId);
+      if (target) target.classList.remove('hidden');
+    }
+
+    window.confirmResetToHome = function () {
+      showModal({
+        icon: '🏠',
+        title: '처음 화면으로 이동할까요?',
+        message: '현재 진행 중인 퀴즈 화면에서 나가 처음 화면으로 돌아갑니다.',
+        showCancel: true,
+        onConfirm: () => {
+          if (unsubscribeRoom) unsubscribeRoom();
+          if (unsubscribePlayers) unsubscribePlayers();
+          clearInterval(hostTimerInterval);
+          clearInterval(studentTimerInterval);
+          // URL 파라미터 초기화
+          window.history.replaceState({}, document.title, window.location.pathname);
+          document.getElementById('header-room-badge').classList.add('hidden');
+          switchView('view-landing');
+        }
+      });
+    };
+
+    /* =========================================================================
+       [5] Firebase 인증 및 초기화
+       ========================================================================= */
+    async function ensureFirebaseAuth() {
+      if (!firebaseConfig) {
+        throw new Error('Firebase 설정이 감지되지 않았습니다.');
+      }
+      if (!app) {
+        app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+      }
+      if (!currentUser) {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+      }
+      return currentUser;
+    }
+
+    // Firestore 경로 헬퍼 (RULE 1 준수: /artifacts/{appId}/public/data/{collectionName})
+    function getRoomDocRef(code) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'quiz_rooms', String(code));
+    }
+    function getPlayersCollectionRef(code) {
+      return collection(db, 'artifacts', appId, 'public', 'data', `quiz_players_${code}`);
+    }
+    function getPlayerDocRef(code, pId) {
+      return doc(db, 'artifacts', appId, 'public', 'data', `quiz_players_${code}`, pId);
+    }
+
+    /* =========================================================================
+       [6] 초기 진입점 (URL 파라미터 확인: QR코드 스캔 시 바로 학생 화면)
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', async () => {
+      renderAvatarSelector();
+
+      const params = new URLSearchParams(window.location.search);
+      const urlRole = params.get('role');
+      const urlRoom = params.get('room');
+
+      if (urlRole === 'student') {
+        showStudentJoinView(urlRoom || '');
+      } else {
+        switchView('view-landing');
+      }
+    });
+
+    /* =========================================================================
+       [7] 선생님(호스트) 로직
+       ========================================================================= */
+    window.startAsHost = async function () {
+      try {
+        initAudio();
+        await ensureFirebaseAuth();
+
+        role = 'host';
+        // 4자리 랜덤 방 코드 생성 (1000 ~ 9999)
+        roomCode = String(Math.floor(1000 + Math.random() * 9000));
+
+        // 방 문서 초기 생성
+        await setDoc(getRoomDocRef(roomCode), {
+          roomCode: roomCode,
+          status: 'lobby', // 'lobby' | 'question' | 'reveal' | 'finished'
+          currentQIndex: 0,
+          totalQuestions: 50,
+          questionEndTime: 0,
+          currentQuestion: null,
+          createdAt: Date.now()
+        });
+
+        // 헤더 및 대기실 UI 세팅
+        document.getElementById('header-room-badge').classList.remove('hidden');
+        document.getElementById('header-room-code').textContent = roomCode;
+        document.getElementById('lobby-room-code').textContent = roomCode;
+
+        // QR 코드 생성 (현재 페이지 주소 + ?role=student&room=방코드)
+        const baseUrl = window.location.href.split('?')[0];
+        const joinUrl = `${baseUrl}?role=student&room=${roomCode}`;
+        document.getElementById('lobby-join-url').textContent = joinUrl;
+
+        const qrContainer = document.getElementById('qrcode-container');
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+          text: joinUrl,
+          width: 180,
+          height: 180,
+          colorDark: "#1e1b4b",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
+        switchView('view-host-lobby');
+        listenToPlayersAsHost();
+      } catch (err) {
+        console.error(err);
+        showModal({
+          icon: '⚠️',
+          title: '연결 오류',
+          message: '서버 연결 중 문제가 발생했습니다. 잠시 후 다시 시도해주세요.'
+        });
+      }
+    };
+
+    window.copyJoinUrl = function () {
+      const urlText = document.getElementById('lobby-join-url').textContent;
+      const tempInput = document.createElement('input');
+      tempInput.value = urlText;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+
+      showModal({
+        icon: '📋',
+        title: '링크 복사 완료!',
+        message: '학생들에게 공유할 수 있는 입장 주소가 복사되었습니다.'
+      });
+    };
+
+    // 실시간 학생 명단 및 응답 감지
+    function listenToPlayersAsHost() {
+      if (unsubscribePlayers) unsubscribePlayers();
+      const prevCount = Object.keys(playersMap).length;
+
+      unsubscribePlayers = onSnapshot(
+        getPlayersCollectionRef(roomCode),
+        (snapshot) => {
+          const newMap = {};
+          snapshot.forEach(docSnap => {
+            newMap[docSnap.id] = docSnap.data();
+          });
+
+          const newCount = Object.keys(newMap).length;
+          if (newCount > Object.keys(playersMap).length) {
+            playSoundEffect('join');
+          }
+          playersMap = newMap;
+          renderLobbyPlayers();
+          updateHostAnswerCounter();
+        },
+        (error) => {
+          console.error('학생 목록 구독 오류:', error);
+        }
+      );
+    }
+
+    function renderLobbyPlayers() {
+      const grid = document.getElementById('lobby-players-grid');
+      const countBadge = document.getElementById('lobby-player-count');
+      const playerIds = Object.keys(playersMap);
+
+      countBadge.textContent = `${playerIds.length}명`;
+
+      if (playerIds.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full flex flex-col items-center justify-center text-slate-400 py-10">
+            <span class="text-4xl mb-2">📱</span>
+            <p class="text-lg font-bold">아직 입장한 학생이 없습니다.</p>
+            <p class="text-sm">학생들에게 위 QR코드를 스캔하도록 안내해주세요!</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = playerIds.map(id => {
+        const p = playersMap[id];
+        return `
+          <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3 flex items-center gap-3 shadow-sm animate-pop">
+            <span class="text-3xl bg-white p-2 rounded-xl shadow-sm">${p.avatar || '🐶'}</span>
+            <span class="font-title text-xl text-slate-800 truncate">${escapeHtml(p.name)}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 선생님: 퀴즈 게임 시작
+    window.hostStartGame = async function () {
+      const playerCount = Object.keys(playersMap).length;
+      if (playerCount === 0) {
+        showModal({
+          icon: '🙋‍♂️',
+          title: '입장한 학생이 없어요!',
+          message: '학생이 최소 1명 이상 입장해야 퀴즈를 시작할 수 있습니다. (테스트하려면 새 탭에서 학생 화면으로 입장해보세요!)'
+        });
+        return;
+      }
+
+      const selectedCount = parseInt(document.getElementById('question-count-select').value, 10);
+      const orderMode = document.getElementById('question-order-select').value;
+
+      let pool = [...QUIZ_BANK];
+      if (orderMode === 'random') {
+        pool.sort(() => Math.random() - 0.5);
+      }
+      hostQuestions = pool.slice(0, selectedCount);
+
+      switchView('view-host-game');
+      await launchHostQuestion(0);
+    };
+
+    // 선생님: 특정 번호의 문제 출제 (20초 타이머 가동)
+    async function launchHostQuestion(qIndex) {
+      clearInterval(hostTimerInterval);
+
+      const q = hostQuestions[qIndex];
+      const total = hostQuestions.length;
+      const durationSec = 20;
+      const endTime = Date.now() + durationSec * 1000;
+
+      // UI 초기화
+      document.getElementById('host-q-number').textContent = `${qIndex + 1} / ${total}`;
+      document.getElementById('host-q-type').textContent = q.type;
+      document.getElementById('host-question-text').textContent = q.question;
+      document.getElementById('host-explanation-box').classList.add('hidden');
+      document.getElementById('host-force-reveal-btn').classList.remove('hidden');
+      document.getElementById('host-next-btn').classList.add('hidden');
+
+      renderHostOptions(q, false);
+
+      // Firestore에 현재 문제 상태 전파 (학생 화면 즉시 동기화)
+      await updateDoc(getRoomDocRef(roomCode), {
+        status: 'question',
+        currentQIndex: qIndex,
+        totalQuestions: total,
+        questionEndTime: endTime,
+        currentQuestion: {
+          id: q.id,
+          type: q.type,
+          question: q.question,
+          options: q.options,
+          answerIndex: q.answerIndex,
+          explanation: q.explanation
+        }
+      });
+
+      currentRoomData = { status: 'question', currentQIndex: qIndex };
+      updateHostAnswerCounter();
+
+      // 20초 카운트다운 타이머 시작
+      let timeLeft = durationSec;
+      updateHostTimerUI(timeLeft, durationSec);
+
+      hostTimerInterval = setInterval(() => {
+        const remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+        if (remaining !== timeLeft) {
+          timeLeft = remaining;
+          updateHostTimerUI(timeLeft, durationSec);
+          if (timeLeft <= 5 && timeLeft > 0) {
+            playSoundEffect('tick');
+          }
+        }
+        if (remaining <= 0) {
+          clearInterval(hostTimerInterval);
+          hostRevealAnswer(); // 20초 종료 시 자동 마감 및 정답 공개
+        }
+      }, 200);
+    }
+
+    function updateHostTimerUI(sec, maxSec) {
+      const timerText = document.getElementById('host-timer-text');
+      const timerBar = document.getElementById('host-timer-bar');
+      timerText.textContent = sec;
+      timerBar.style.width = `${(sec / maxSec) * 100}%`;
+
+      if (sec <= 5) {
+        timerText.classList.add('animate-urgent');
+      } else {
+        timerText.classList.remove('animate-urgent');
+      }
+    }
+
+    function updateHostAnswerCounter() {
+      if (!currentRoomData || currentRoomData.status !== 'question') return;
+      const qIdx = currentRoomData.currentQIndex;
+      const playerIds = Object.keys(playersMap);
+      let answeredCount = 0;
+
+      playerIds.forEach(id => {
+        const ans = playersMap[id].answers || {};
+        if (ans[qIdx] !== undefined) answeredCount++;
+      });
+
+      document.getElementById('host-answer-count').textContent = `${answeredCount} / ${playerIds.length}명`;
+
+      // 모든 학생이 응답을 완료했으면 자동으로 조기 마감할 수도 있지만, 선생님이 확인하도록 안내
+    }
+
+    function renderHostOptions(q, revealMode) {
+      const container = document.getElementById('host-options-container');
+      const isOX = q.options.length === 2;
+
+      container.className = isOX
+        ? 'grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6'
+        : 'grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4';
+
+      container.innerHTML = q.options.map((optText, idx) => {
+        const style = isOX
+          ? (idx === 0
+              ? { bg: 'bg-sky-500', icon: '⭕' }
+              : { bg: 'bg-rose-500', icon: '❌' })
+          : OPTION_STYLES[idx % OPTION_STYLES.length];
+
+        let borderClass = 'border-transparent';
+        let opacityClass = 'opacity-100';
+        let badgeHtml = '';
+
+        if (revealMode) {
+          if (idx === q.answerIndex) {
+            borderClass = 'ring-8 ring-amber-400 scale-[1.02]';
+            badgeHtml = '<span class="ml-auto bg-amber-300 text-amber-950 font-title text-lg px-3 py-1 rounded-full">정답!</span>';
+          } else {
+            opacityClass = 'opacity-40';
+          }
+        }
+
+        return `
+          <div class="${style.bg} ${borderClass} ${opacityClass} text-white rounded-3xl p-5 sm:p-6 flex items-center gap-4 shadow-lg transition-all duration-300">
+            <span class="text-3xl sm:text-4xl font-bold bg-black/20 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center flex-shrink-0">
+              ${style.icon}
+            </span>
+            <span class="font-bold text-xl sm:text-2xl lg:text-3xl text-left break-keep">${escapeHtml(optText)}</span>
+            ${badgeHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 선생님: 20초 마감 및 정답 해설 공개
+    window.hostRevealAnswer = async function () {
+      clearInterval(hostTimerInterval);
+      updateHostTimerUI(0, 20);
+      playSoundEffect('correct');
+
+      const qIndex = currentRoomData.currentQIndex;
+      const q = hostQuestions[qIndex];
+      currentRoomData.status = 'reveal';
+
+      // Firestore 상태를 'reveal'로 변경 -> 학생 폰 잠금 및 정답/해설 표시
+      await updateDoc(getRoomDocRef(roomCode), {
+        status: 'reveal',
+        questionEndTime: Date.now()
+      });
+
+      // 선생님 화면 정답 강조 및 해설 표시
+      renderHostOptions(q, true);
+      document.getElementById('host-correct-answer-badge').textContent = `[ ${q.options[q.answerIndex]} ]`;
+      document.getElementById('host-explanation-text').textContent = q.explanation;
+      document.getElementById('host-explanation-box').classList.remove('hidden');
+
+      document.getElementById('host-force-reveal-btn').classList.add('hidden');
+      const nextBtn = document.getElementById('host-next-btn');
+      nextBtn.classList.remove('hidden');
+      nextBtn.textContent = (qIndex + 1 >= hostQuestions.length) ? '🏆 최종 결과 보기' : '다음 문제로 ➡️';
+    };
+
+    // 선생님: 다음 문제 또는 최종 시상식 이동
+    window.hostNextQuestion = async function () {
+      const nextIdx = currentRoomData.currentQIndex + 1;
+      if (nextIdx >= hostQuestions.length) {
+        await finishGameAndShowPodium();
+      } else {
+        await launchHostQuestion(nextIdx);
+      }
+    };
+
+    // 선생님: 최종 시상식 계산 및 표시
+    async function finishGameAndShowPodium() {
+      await updateDoc(getRoomDocRef(roomCode), {
+        status: 'finished'
+      });
+
+      playSoundEffect('fanfare');
+      switchView('view-host-podium');
+
+      // 폭죽 애니메이션
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+      }
+
+      // 점수 계산 (정답 개수 기준 내림차순)
+      const rankedPlayers = Object.entries(playersMap).map(([id, p]) => {
+        const answers = p.answers || {};
+        let correctCount = 0;
+        Object.values(answers).forEach(a => {
+          if (a && a.isCorrect) correctCount++;
+        });
+        return {
+          id,
+          name: p.name,
+          avatar: p.avatar || '🐶',
+          score: correctCount
+        };
+      }).sort((a, b) => b.score - a.score);
+
+      // 시상대 Top 3 채우기
+      if (rankedPlayers[0]) {
+        document.getElementById('podium-1').classList.remove('hidden');
+        document.getElementById('p1-avatar').textContent = rankedPlayers[0].avatar;
+        document.getElementById('p1-name').textContent = rankedPlayers[0].name;
+        document.getElementById('p1-score').textContent = `${rankedPlayers[0].score}문제 정답`;
+      }
+      if (rankedPlayers[1]) {
+        document.getElementById('podium-2').classList.remove('hidden');
+        document.getElementById('p2-avatar').textContent = rankedPlayers[1].avatar;
+        document.getElementById('p2-name').textContent = rankedPlayers[1].name;
+        document.getElementById('p2-score').textContent = `${rankedPlayers[1].score}문제 정답`;
+      }
+      if (rankedPlayers[2]) {
+        document.getElementById('podium-3').classList.remove('hidden');
+        document.getElementById('p3-avatar').textContent = rankedPlayers[2].avatar;
+        document.getElementById('p3-name').textContent = rankedPlayers[2].name;
+        document.getElementById('p3-score').textContent = `${rankedPlayers[2].score}문제 정답`;
+      }
+
+      // 전체 순위 리스트 렌더링
+      const listEl = document.getElementById('full-leaderboard-list');
+      const totalQ = hostQuestions.length;
+
+      listEl.innerHTML = rankedPlayers.map((p, idx) => {
+        const rank = idx + 1;
+        const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
+        return `
+          <div class="flex items-center justify-between bg-slate-50 hover:bg-indigo-50 p-4 rounded-2xl border border-slate-200">
+            <div class="flex items-center gap-4">
+              <span class="font-title text-2xl w-12 text-center text-indigo-700">${medal}</span>
+              <span class="text-3xl">${p.avatar}</span>
+              <span class="font-title text-2xl text-slate-800">${escapeHtml(p.name)}</span>
+            </div>
+            <div class="font-title text-2xl text-emerald-600">
+              ${p.score} <span class="text-base text-slate-500 font-sans">/ ${totalQ}문제</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       [8] 학생(플레이어) 로직
+       ========================================================================= */
+    function renderAvatarSelector() {
+      const container = document.getElementById('avatar-selector');
+      container.innerHTML = AVATARS.map((emoji, idx) => `
+        <button type="button" onclick="selectAvatar('${emoji}', this)"
+          class="avatar-btn text-2xl sm:text-3xl p-2 rounded-xl border-2 transition ${idx === 0 ? 'bg-emerald-100 border-emerald-500 scale-105' : 'bg-white border-transparent hover:bg-slate-100'}">
+          ${emoji}
+        </button>
+      `).join('');
+    }
+
+    window.selectAvatar = function (emoji, btnEl) {
+      studentAvatar = emoji;
+      document.querySelectorAll('.avatar-btn').forEach(b => {
+        b.classList.remove('bg-emerald-100', 'border-emerald-500', 'scale-105');
+        b.classList.add('bg-white', 'border-transparent');
+      });
+      btnEl.classList.remove('bg-white', 'border-transparent');
+      btnEl.classList.add('bg-emerald-100', 'border-emerald-500', 'scale-105');
+    };
+
+    window.showStudentJoinView = function (prefillRoom = '') {
+      role = 'student';
+      switchView('view-student-join');
+      if (prefillRoom) {
+        document.getElementById('student-room-input').value = prefillRoom;
+        document.getElementById('student-name-input').focus();
+      }
+    };
+
+    window.studentJoinRoom = async function () {
+      const inputCode = document.getElementById('student-room-input').value.trim();
+      const inputName = document.getElementById('student-name-input').value.trim();
+
+      if (!inputCode || inputCode.length < 4) {
+        showModal({ icon: '🔢', title: '방 코드를 확인해주세요', message: '선생님 화면에 보이는 4자리 방 코드를 입력해주세요!' });
+        return;
+      }
+      if (!inputName) {
+        showModal({ icon: '✏️', title: '이름을 입력해주세요', message: '퀴즈쇼에서 사용할 내 이름이나 별명을 적어주세요!' });
+        return;
+      }
+
+      try {
+        initAudio();
+        const user = await ensureFirebaseAuth();
+
+        // 방 존재 여부 확인
+        const roomSnap = await getDoc(getRoomDocRef(inputCode));
+        if (!roomSnap.exists()) {
+          showModal({ icon: '❌', title: '방을 찾을 수 없어요', message: `방 코드 [${inputCode}]가 맞는지 선생님 화면을 다시 확인해주세요.` });
+          return;
+        }
+
+        roomCode = inputCode;
+        studentName = inputName;
+        studentId = `${user.uid}_${Date.now().toString(36)}`;
+
+        // 학생 문서 등록
+        await setDoc(getPlayerDocRef(roomCode, studentId), {
+          name: studentName,
+          avatar: studentAvatar,
+          answers: {},
+          joinedAt: Date.now()
+        });
+
+        playSoundEffect('join');
+
+        // 상단 UI 업데이트
+        document.getElementById('header-room-badge').classList.remove('hidden');
+        document.getElementById('header-room-code').textContent = roomCode;
+        document.getElementById('student-my-avatar').textContent = studentAvatar;
+        document.getElementById('student-my-name').textContent = studentName;
+
+        switchView('view-student-play');
+        listenToRoomAsStudent();
+      } catch (err) {
+        console.error(err);
+        showModal({ icon: '⚠️', title: '입장 실패', message: '연결 중 오류가 발생했습니다. 다시 시도해주세요.' });
+      }
+    };
+
+    function showStudentSubState(stateId) {
+      const states = [
+        'student-state-waiting',
+        'student-state-answering',
+        'student-state-submitted',
+        'student-state-result',
+        'student-state-finished'
+      ];
+      states.forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById(stateId).classList.remove('hidden');
+    }
+
+    // 학생: 방 상태 실시간 구독
+    let myLocalAnswers = {}; // { qIndex: { choice, isCorrect } }
+
+    function listenToRoomAsStudent() {
+      if (unsubscribeRoom) unsubscribeRoom();
+
+      unsubscribeRoom = onSnapshot(
+        getRoomDocRef(roomCode),
+        async (docSnap) => {
+          if (!docSnap.exists()) return;
+          const data = docSnap.data();
+          const { status, currentQIndex, totalQuestions, questionEndTime, currentQuestion } = data;
+
+          // 내 점수 갱신
+          const correctCount = Object.values(myLocalAnswers).filter(a => a && a.isCorrect).length;
+          document.getElementById('student-my-score').textContent = correctCount;
+
+          if (status === 'lobby') {
+            showStudentSubState('student-state-waiting');
+          } 
+          else if (status === 'question' && currentQuestion) {
+            const alreadyAnswered = myLocalAnswers[currentQIndex] !== undefined;
+
+            if (alreadyAnswered) {
+              const chosenIdx = myLocalAnswers[currentQIndex].choice;
+              document.getElementById('student-chosen-label').textContent = currentQuestion.options[chosenIdx];
+              showStudentSubState('student-state-submitted');
+            } else {
+              // 새로운 문제 출제 화면 렌더링
+              if (lastRenderedQIndex !== currentQIndex || lastRenderedPhase !== 'question') {
+                lastRenderedQIndex = currentQIndex;
+                lastRenderedPhase = 'question';
+                renderStudentQuestionScreen(currentQIndex, totalQuestions, currentQuestion, questionEndTime);
+              }
+            }
+          } 
+          else if (status === 'reveal' && currentQuestion) {
+            clearInterval(studentTimerInterval);
+            if (lastRenderedQIndex !== currentQIndex || lastRenderedPhase !== 'reveal') {
+              lastRenderedQIndex = currentQIndex;
+              lastRenderedPhase = 'reveal';
+              renderStudentRevealScreen(currentQIndex, currentQuestion);
+            }
+          } 
+          else if (status === 'finished') {
+            clearInterval(studentTimerInterval);
+            await renderStudentFinalScreen();
+          }
+        },
+        (err) => {
+          console.error('학생 방 구독 오류:', err);
+        }
+      );
+    }
+
+    function renderStudentQuestionScreen(qIndex, totalQ, q, endTime) {
+      clearInterval(studentTimerInterval);
+      showStudentSubState('student-state-answering');
+
+      document.getElementById('student-q-num').textContent = `${qIndex + 1} / ${totalQ}번 문제`;
+      document.getElementById('student-question-preview').textContent = q.question;
+
+      const grid = document.getElementById('student-options-grid');
+      const isOX = q.options.length === 2;
+      grid.className = isOX ? 'flex-1 grid grid-cols-2 gap-4 min-h-[260px]' : 'flex-1 grid grid-cols-1 gap-3 min-h-[260px]';
+
+      grid.innerHTML = q.options.map((optText, idx) => {
+        const style = isOX
+          ? (idx === 0 ? { bg: 'bg-sky-500 active:bg-sky-600', icon: '⭕' } : { bg: 'bg-rose-500 active:bg-rose-600', icon: '❌' })
+          : OPTION_STYLES[idx % OPTION_STYLES.length];
+
+        return `
+          <button type="button" onclick="studentSubmitChoice(${qIndex}, ${idx})"
+            class="student-choice-btn ${style.bg} text-white rounded-3xl p-4 sm:p-5 flex items-center justify-center gap-3 btn-3d">
+            <span class="text-3xl sm:text-4xl font-bold">${style.icon}</span>
+            <span class="font-bold text-xl sm:text-2xl break-keep">${escapeHtml(optText)}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 학생 측 20초 카운트다운 및 시간 초과 시 즉시 잠금
+      const updateTimer = () => {
+        const remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+        const timerEl = document.getElementById('student-timer-text');
+        timerEl.textContent = remaining;
+
+        if (remaining <= 5 && remaining > 0) {
+          timerEl.classList.add('animate-urgent');
+        } else {
+          timerEl.classList.remove('animate-urgent');
+        }
+
+        if (remaining <= 0) {
+          clearInterval(studentTimerInterval);
+          // 20초 경과 시 버튼 즉시 비활성화(잠금)
+          document.querySelectorAll('.student-choice-btn').forEach(btn => {
+            btn.disabled = true;
+          });
+        }
+      };
+
+      updateTimer();
+      studentTimerInterval = setInterval(updateTimer, 200);
+    }
+
+    // 학생: 보기 선택 제출
+    window.studentSubmitChoice = async function (qIndex, choiceIndex) {
+      // 이미 제출했거나 타이머가 0이면 무시
+      if (myLocalAnswers[qIndex] !== undefined) return;
+      const timerVal = parseInt(document.getElementById('student-timer-text').textContent, 10);
+      if (timerVal <= 0) return;
+
+      // 버튼 즉시 잠금
+      document.querySelectorAll('.student-choice-btn').forEach(btn => btn.disabled = true);
+      clearInterval(studentTimerInterval);
+
+      // 현재 문제 정답 여부 판별을 위해 방 문서 참조
+      const roomSnap = await getDoc(getRoomDocRef(roomCode));
+      if (!roomSnap.exists()) return;
+      const roomData = roomSnap.data();
+
+      // 서버 상태가 이미 reveal이거나 시간이 지났으면 제출 거부 (오답 처리)
+      if (roomData.status !== 'question' || Date.now() > roomData.questionEndTime + 500) {
+        return;
+      }
+
+      const isCorrect = (choiceIndex === roomData.currentQuestion.answerIndex);
+      myLocalAnswers[qIndex] = { choice: choiceIndex, isCorrect };
+
+      // Firestore 내 학생 문서 업데이트
+      await updateDoc(getPlayerDocRef(roomCode, studentId), {
+        [`answers.${qIndex}`]: { choice: choiceIndex, isCorrect }
+      });
+
+      playSoundEffect('join');
+      document.getElementById('student-chosen-label').textContent = roomData.currentQuestion.options[choiceIndex];
+      showStudentSubState('student-state-submitted');
+    };
+
+    // 학생: 정답 및 해설 화면 렌더링
+    function renderStudentRevealScreen(qIndex, q) {
+      showStudentSubState('student-state-result');
+
+      const record = myLocalAnswers[qIndex];
+      const box = document.getElementById('student-state-result');
+      const iconEl = document.getElementById('student-result-icon');
+      const titleEl = document.getElementById('student-result-title');
+      const subEl = document.getElementById('student-result-subtitle');
+
+      box.classList.remove('border-emerald-400', 'border-rose-400', 'border-amber-400');
+
+      if (!record) {
+        // 20초 내 미선택 -> 자동 오답 처리
+        playSoundEffect('wrong');
+        box.classList.add('border-amber-400');
+        iconEl.textContent = '⏰';
+        titleEl.textContent = '시간 초과! (오답)';
+        titleEl.className = 'font-title text-3xl sm:text-4xl mb-2 text-amber-600';
+        subEl.textContent = '20초 안에 선택하지 못했어요. 다음 문제엔 조금 더 서둘러봐요!';
+      } else if (record.isCorrect) {
+        playSoundEffect('correct');
+        box.classList.add('border-emerald-400');
+        iconEl.textContent = '🎉';
+        titleEl.textContent = '정답입니다! 최고예요!';
+        titleEl.className = 'font-title text-3xl sm:text-4xl mb-2 text-emerald-600';
+        subEl.textContent = `내가 고른 답: ${q.options[record.choice]}`;
+      } else {
+        playSoundEffect('wrong');
+        box.classList.add('border-rose-400');
+        iconEl.textContent = '😢';
+        titleEl.textContent = '아쉬워요! 틀렸어요';
+        titleEl.className = 'font-title text-3xl sm:text-4xl mb-2 text-rose-600';
+        subEl.textContent = `내가 고른 답: ${q.options[record.choice]}`;
+      }
+
+      document.getElementById('student-result-answer').textContent = `정답: ${q.options[q.answerIndex]}`;
+      document.getElementById('student-result-explanation').textContent = q.explanation;
+
+      const correctCount = Object.values(myLocalAnswers).filter(a => a && a.isCorrect).length;
+      document.getElementById('student-my-score').textContent = correctCount;
+    }
+
+    // 학생: 최종 순위 화면 렌더링
+    async function renderStudentFinalScreen() {
+      showStudentSubState('student-state-finished');
+      playSoundEffect('fanfare');
+
+      const correctCount = Object.values(myLocalAnswers).filter(a => a && a.isCorrect).length;
+      document.getElementById('student-final-score').textContent = `총 ${correctCount}문제 정답!`;
+
+      // 전체 학생 목록에서 내 등수 계산
+      try {
+        const snap = await new Promise((resolve, reject) => {
+          const unsub = onSnapshot(getPlayersCollectionRef(roomCode), (s) => {
+            unsub();
+            resolve(s);
+          }, reject);
+        });
+
+        const scores = [];
+        snap.forEach(d => {
+          const ans = d.data().answers || {};
+          const cnt = Object.values(ans).filter(a => a && a.isCorrect).length;
+          scores.push({ id: d.id, score: cnt });
+        });
+        scores.sort((a, b) => b.score - a.score);
+
+        const myRankIndex = scores.findIndex(s => s.id === studentId);
+        const rank = myRankIndex >= 0 ? myRankIndex + 1 : '-';
+        document.getElementById('student-final-rank').textContent = `${rank}등`;
+      } catch (e) {
+        document.getElementById('student-final-rank').textContent = '참여 완료!';
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
